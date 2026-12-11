@@ -9,8 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 COPY requirements-training.txt .
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu124 \
-    && pip install --no-cache-dir -r requirements-training.txt
+RUN pip install --no-cache-dir -r requirements-training.txt
 
 COPY configs/ configs/
 COPY src/ src/

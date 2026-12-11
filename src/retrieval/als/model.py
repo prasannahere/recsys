@@ -113,12 +113,19 @@ class ALSModel:
         user_idx: int,
         k: int,
         filter_seen: bool = True,
+        *,
+        seen_user_item_matrix: csr_matrix | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Return Top-K (item_indices, scores) for one user."""
-        if self._user_item_matrix is None:
+        matrix = (
+            seen_user_item_matrix
+            if seen_user_item_matrix is not None
+            else self._user_item_matrix
+        )
+        if matrix is None:
             raise RuntimeError("Model not fitted; call fit() first")
 
-        user_items = self._user_item_matrix[user_idx]
+        user_items = matrix[user_idx]
         ids, scores = self.model.recommend(
             user_idx,
             user_items,
@@ -133,16 +140,25 @@ class ALSModel:
         k: int,
         filter_seen: bool = True,
         progress: ProgressLogger | None = None,
+        *,
+        seen_user_item_matrix: csr_matrix | None = None,
     ) -> dict[int, tuple[np.ndarray, np.ndarray]]:
         """Generate Top-K recommendations for multiple users via implicit recommend()."""
-        if self._user_item_matrix is None:
+        matrix = (
+            seen_user_item_matrix
+            if seen_user_item_matrix is not None
+            else self._user_item_matrix
+        )
+        if matrix is None:
             raise RuntimeError("Model not fitted; call fit() first")
 
         if not user_indices:
             return {}
 
         def _recommend_one(user_idx: int) -> tuple[int, tuple[np.ndarray, np.ndarray]]:
-            return user_idx, self.recommend(user_idx, k, filter_seen)
+            return user_idx, self.recommend(
+                user_idx, k, filter_seen, seen_user_item_matrix=matrix
+            )
 
         results: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         max_workers = min(8, len(user_indices), os.cpu_count() or 4)

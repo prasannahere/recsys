@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
-import yaml
 
 from src.data.mappings import IdMapping
 from src.evaluation.ranking_metrics import (
@@ -19,23 +18,11 @@ from src.evaluation.ranking_metrics import (
     evaluate_candidates,
     format_metrics_table,
 )
-from src.io.storage import artifact_exists, join_uri, write_text
+from src.io.storage import artifact_exists
 from src.pipelines.common import get_eval_user_indices
 from src.retrieval.als import ALSModel, prepare_als_matrix, train_als_model
 from src.retrieval.als.retrieve import generate_candidates as generate_als_candidates
-from src.retrieval.hybrid.retrieve import generate_candidates as generate_hybrid_candidates
-from src.retrieval.hybrid.train import (
-    load_hybrid_artifacts,
-    save_hybrid_artifacts,
-    train_hybrid_model,
-)
 from src.retrieval.popularity import build_popularity_ranking, generate_popularity_candidates
-from src.retrieval.two_tower.retrieve import generate_candidates as generate_two_tower_candidates
-from src.retrieval.two_tower.train import (
-    load_two_tower_artifacts,
-    save_two_tower_artifacts,
-    train_two_tower_model,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -134,96 +121,6 @@ def als_candidates(
         filter_seen=ctx.filter_seen,
     )
     logger.info("ALS candidates: %d rows in %.1f s", candidates.height, time.time() - t0)
-    return candidates
-
-
-def two_tower_candidates(
-    ctx: EvalContext,
-    tt_config: dict[str, Any],
-    *,
-    load_saved: bool = False,
-) -> pl.DataFrame:
-    model_dir = tt_config["artifacts"]["model_dir"]
-    if load_saved and artifact_exists(model_dir, "two_tower_model.pt"):
-        logger.info("Loading saved Two-Tower model from %s", model_dir)
-        model, index = load_two_tower_artifacts(model_dir)
-    else:
-        logger.info("Training pure Two-Tower model...")
-        model, index = train_two_tower_model(
-            ctx.train_df, ctx.user_map, ctx.item_map, tt_config
-        )
-        save_two_tower_artifacts(model_dir, model, index)
-        write_text(join_uri(model_dir, "config.yaml"), yaml.dump(tt_config, sort_keys=False))
-
-    logger.info("Generating Two-Tower Top-%d candidates...", ctx.candidate_k)
-    t0 = time.time()
-    candidates = generate_two_tower_candidates(
-        model,
-        index,
-        ctx.eval_user_indices,
-        ctx.user_map,
-        ctx.item_map,
-        ctx.train_df,
-        k=ctx.candidate_k,
-        filter_seen=ctx.filter_seen,
-    )
-    logger.info(
-        "Two-Tower candidates: %d rows in %.1f s",
-        candidates.height,
-        time.time() - t0,
-    )
-    return candidates
-
-
-def hybrid_candidates(
-    ctx: EvalContext,
-    hybrid_config: dict[str, Any],
-    *,
-    load_saved: bool = False,
-) -> pl.DataFrame:
-    model_dir = hybrid_config["artifacts"]["model_dir"]
-    if load_saved and artifact_exists(model_dir, "hybrid_model.pt"):
-        logger.info("Loading saved Hybrid model from %s", model_dir)
-        model, _enc, item_features, history_items, history_lengths, index = (
-            load_hybrid_artifacts(model_dir)
-        )
-    else:
-        logger.info("Training Hybrid model...")
-        (
-            model,
-            encoders,
-            item_features,
-            history_items,
-            history_lengths,
-            index,
-        ) = train_hybrid_model(ctx.train_df, ctx.user_map, ctx.item_map, hybrid_config)
-        save_hybrid_artifacts(
-            model_dir,
-            model,
-            encoders,
-            item_features,
-            history_items,
-            history_lengths,
-            index,
-        )
-        write_text(join_uri(model_dir, "config.yaml"), yaml.dump(hybrid_config, sort_keys=False))
-
-    logger.info("Generating Hybrid Top-%d candidates...", ctx.candidate_k)
-    t0 = time.time()
-    candidates = generate_hybrid_candidates(
-        model,
-        index,
-        ctx.eval_user_indices,
-        ctx.user_map,
-        ctx.item_map,
-        history_items,
-        history_lengths,
-        item_features,
-        ctx.train_df,
-        k=ctx.candidate_k,
-        filter_seen=ctx.filter_seen,
-    )
-    logger.info("Hybrid candidates: %d rows in %.1f s", candidates.height, time.time() - t0)
     return candidates
 
 

@@ -1,11 +1,41 @@
+# Data and model outputs
 /data/
 artifacts/
+results/
+*.parquet
+*.pkl
+*.npz
+*.log
+
+# Tests and dev tooling
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Archived experiments, scratch notebooks and internal notes
+archive/
 notebooks/
+docs/
+.audit/
+
+# Python
 __pycache__/
 **/*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Editors / OS
 .DS_Store
 .cursor/
+.vscode/
+.idea/
 **/.ipynb_checkpoints
+
+# Secrets
 .env
 **/.env
 !**/*.env.example

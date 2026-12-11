@@ -16,17 +16,15 @@ from src.evaluation.ranking_metrics import build_ground_truth
 from src.pipelines.retrieval_eval import (
     als_candidates,
     build_eval_context,
-    hybrid_candidates,
     popularity_candidates,
     print_comparison_results,
     score_candidates,
-    two_tower_candidates,
     validation_diagnostics,
 )
 
 logger = logging.getLogger(__name__)
 
-RETRIEVER_CHOICES = ("popularity", "als", "two_tower", "hybrid")
+RETRIEVER_CHOICES = ("popularity", "als")
 
 
 def main() -> None:
@@ -40,15 +38,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--retrievers",
-        default="popularity,als,two_tower,hybrid",
+        default="popularity,als",
         help=f"Comma-separated retrievers: {', '.join(RETRIEVER_CHOICES)}",
     )
     parser.add_argument("--als-config", default="configs/als.yaml")
-    parser.add_argument("--two-tower-config", default="configs/two_tower.yaml")
-    parser.add_argument("--hybrid-config", default="configs/hybrid.yaml")
     parser.add_argument("--load-als", action="store_true")
-    parser.add_argument("--load-two-tower", action="store_true")
-    parser.add_argument("--load-hybrid", action="store_true")
     args = parser.parse_args()
 
     setup_logging()
@@ -59,8 +53,6 @@ def main() -> None:
         raise ValueError(f"Unknown retrievers: {sorted(unknown)}")
 
     als_config = load_config(args.als_config)
-    two_tower_config = load_config(args.two_tower_config)
-    hybrid_config = load_config(args.hybrid_config)
 
     train_df, val_df, reference_date, user_map, item_map, train_users, train_items = (
         prepare_training_data(data_config)
@@ -81,16 +73,10 @@ def main() -> None:
     generators = {
         "popularity": lambda: popularity_candidates(ctx, data_config),
         "als": lambda: als_candidates(ctx, als_config, load_saved=args.load_als),
-        "two_tower": lambda: two_tower_candidates(
-            ctx, two_tower_config, load_saved=args.load_two_tower
-        ),
-        "hybrid": lambda: hybrid_candidates(ctx, hybrid_config, load_saved=args.load_hybrid),
     }
     display_names = {
         "popularity": "Popularity",
         "als": "ALS",
-        "two_tower": "Two-Tower",
-        "hybrid": "Hybrid",
     }
 
     results = {}

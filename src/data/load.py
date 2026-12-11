@@ -13,18 +13,6 @@ logger = logging.getLogger(__name__)
 
 REQUIRED_COLUMNS = ["t_dat", "customer_id", "article_id"]
 
-ARTICLE_COLUMNS = [
-    "article_id",
-    "product_type_name",
-    "product_group_name",
-    "graphical_appearance_name",
-    "colour_group_name",
-    "department_name",
-    "index_group_name",
-    "section_name",
-    "garment_group_name",
-]
-
 
 def load_transactions(path: str | Path) -> pl.DataFrame:
     """Load transactions CSV with only the columns needed for ALS.
@@ -70,25 +58,4 @@ def load_transactions(path: str | Path) -> pl.DataFrame:
     logger.info("Unique items: %s", f"{n_items:,}")
     logger.info("Date range: %s to %s", min_date, max_date)
 
-    return df
-
-
-def load_articles(path: str | Path) -> pl.DataFrame:
-    """Load article metadata CSV with columns needed for Hybrid item features."""
-    path_str = str(path)
-    if not exists(path_str):
-        raise FileNotFoundError(f"Articles file not found: {path_str}")
-
-    logger.info("Loading articles from %s", path_str)
-    if is_gcs_uri(path_str):
-        with open_binary(path_str, "rb") as handle:
-            source = pl.scan_csv(handle, dtypes={"article_id": pl.Utf8})
-            df = source.select(ARTICLE_COLUMNS).collect()
-    else:
-        df = (
-            pl.scan_csv(path_str, dtypes={"article_id": pl.Utf8})
-            .select(ARTICLE_COLUMNS)
-            .collect()
-        )
-    logger.info("Articles loaded: %s rows", f"{df.height:,}")
     return df
