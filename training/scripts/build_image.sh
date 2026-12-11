@@ -3,12 +3,10 @@
 #
 # Usage (from repo root):
 #   ./training/scripts/build_image.sh als v1
-#   ./training/scripts/build_image.sh hybrid v1
-#   ./training/scripts/build_image.sh two_tower v1
 
 set -euo pipefail
 
-JOB="${1:?job name required: als | hybrid | two_tower}"
+JOB="${1:?job name required: als}"
 TAG="${2:-v1}"
 PROJECT="${GCP_PROJECT:-rec-sys-507218}"
 AR_REGION="${AR_REGION:-asia-south1}"
@@ -18,14 +16,6 @@ case "${JOB}" in
   als)
     IMAGE_NAME="recsys-als-training"
     DOCKERFILE="training/als/Dockerfile"
-    ;;
-  hybrid)
-    IMAGE_NAME="recsys-hybrid-training"
-    DOCKERFILE="training/hybrid/Dockerfile"
-    ;;
-  two_tower)
-    IMAGE_NAME="recsys-two-tower-training"
-    DOCKERFILE="training/two_tower/Dockerfile"
     ;;
   *)
     echo "Unknown job: ${JOB}" >&2

@@ -12,26 +12,18 @@ from src.io.storage import join_uri
 from src.pipelines.retrieval_eval import (
     EvalContext,
     als_candidates,
-    hybrid_candidates,
     score_candidates,
-    two_tower_candidates,
     validation_diagnostics,
 )
 from src.ranking.als import features as als_features
-from src.ranking.hybrid import features as hybrid_features
 from src.ranking.ranker import LambdaMartRanker
 from src.ranking.train import save_ranker, train_ranker
-from src.ranking.two_tower import features as two_tower_features
 from src.retrieval.als import ALSModel, prepare_als_matrix
-from src.retrieval.hybrid.train import load_hybrid_artifacts
-from src.retrieval.two_tower.train import load_two_tower_artifacts
 
 logger = logging.getLogger(__name__)
 
 RETRIEVER_LABELS = {
     "als": ("ALS", "ALS Ranker"),
-    "two_tower": ("Two-Tower", "Two-Tower Ranker"),
-    "hybrid": ("Hybrid", "Hybrid Ranker"),
 }
 
 
@@ -87,29 +79,6 @@ def rerank_candidates(
         )
         return ranker.rerank_candidates(featured)
 
-    if retriever == "two_tower":
-        model, _index = load_two_tower_artifacts(model_dir)
-        featured = two_tower_features.add_features_to_candidates(
-            candidates, model, ctx.user_map, ctx.item_map, ctx.train_df
-        )
-        return ranker.rerank_candidates(featured)
-
-    if retriever == "hybrid":
-        model, _enc, item_features, history_items, history_lengths, _index = (
-            load_hybrid_artifacts(model_dir)
-        )
-        featured = hybrid_features.add_features_to_candidates(
-            candidates,
-            model,
-            ctx.user_map,
-            ctx.item_map,
-            ctx.train_df,
-            history_items,
-            history_lengths,
-            item_features,
-        )
-        return ranker.rerank_candidates(featured)
-
     raise ValueError(f"Unknown retriever: {retriever}")
 
 
@@ -123,10 +92,6 @@ def evaluate_retrieval_and_ranker(
 ) -> dict[str, MetricResults]:
     if retriever == "als":
         candidates = als_candidates(ctx, config, load_saved=load_retrieval)
-    elif retriever == "two_tower":
-        candidates = two_tower_candidates(ctx, config, load_saved=load_retrieval)
-    elif retriever == "hybrid":
-        candidates = hybrid_candidates(ctx, config, load_saved=load_retrieval)
     else:
         raise ValueError(f"Unknown retriever: {retriever}")
 

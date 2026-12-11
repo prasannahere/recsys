@@ -34,8 +34,6 @@ def main() -> None:
 
     default_configs = {
         "als": "configs/als.yaml",
-        "two_tower": "configs/two_tower.yaml",
-        "hybrid": "configs/hybrid.yaml",
     }
     config_path = args.config or default_configs[args.retriever]
 

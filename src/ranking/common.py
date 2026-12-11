@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import polars as pl
 
 from src.data.mappings import IdMapping
+
+logger = logging.getLogger(__name__)
+
+RANKER_LABELING_PROTOCOL = "retrieval_pool_holdout_v1"
 
 
 def item_popularity(train_df: pl.DataFrame) -> dict[str, float]:
@@ -32,6 +38,80 @@ def activity_features(
     }
 
 
+def split_holdout_interactions(
+    train_df: pl.DataFrame,
+    *,
+    random_state: int = 42,
+    min_user_interactions: int = 2,
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Hold out one random purchase per user for ranker labels (leakage-safe).
+
+    Users with fewer than ``min_user_interactions`` purchases are excluded.
+    The returned context frame is used as the \"seen\" set when filtering retrieval
+    candidates so held-out items can appear in the pool (matching eval filter_seen).
+    """
+    rng = np.random.default_rng(random_state)
+    eligible = (
+        train_df.group_by("customer_id")
+        .agg(pl.len().alias("n"))
+        .filter(pl.col("n") >= min_user_interactions)
+    )
+    train_elig = train_df.join(eligible.select("customer_id"), on="customer_id", how="inner")
+    if train_elig.height == 0:
+        return pl.DataFrame(schema=train_df.schema), train_df.clone()
+
+    holdout_rows: list[dict[str, object]] = []
+    for row in (
+        train_elig.group_by("customer_id")
+        .agg(pl.col("article_id").alias("articles"))
+        .iter_rows(named=True)
+    ):
+        articles = list(row["articles"])
+        choice = articles[int(rng.integers(0, len(articles)))]
+        holdout_rows.append({"customer_id": row["customer_id"], "article_id": choice})
+
+    holdout = pl.DataFrame(holdout_rows)
+    context = train_elig.join(holdout, on=["customer_id", "article_id"], how="anti")
+    logger.info(
+        "Ranker holdout: %d labeled purchases from %d users",
+        holdout.height,
+        holdout["customer_id"].n_unique(),
+    )
+    return holdout, context
+
+
+def labels_from_candidate_pool(
+    candidates: pl.DataFrame,
+    holdout: pl.DataFrame,
+) -> pl.DataFrame:
+    """Label each (user, item) row in a retrieval candidate pool."""
+    if candidates.height == 0:
+        return candidates.with_columns(pl.lit(0).alias("label"))
+    positive = holdout.select("customer_id", "article_id").unique()
+    return (
+        candidates.join(
+            positive.with_columns(pl.lit(1).alias("label")),
+            on=["customer_id", "article_id"],
+            how="left",
+        )
+        .with_columns(pl.col("label").fill_null(0).cast(pl.Int64))
+    )
+
+
+def sample_users_for_ranker(
+    holdout: pl.DataFrame,
+    *,
+    max_users: int | None,
+    random_state: int = 42,
+) -> list[str]:
+    users = holdout["customer_id"].unique().to_list()
+    if max_users is not None and len(users) > max_users:
+        rng = np.random.default_rng(random_state)
+        rng.shuffle(users)
+        users = users[:max_users]
+    return users
+
+
 def sample_labeled_pairs(
     train_df: pl.DataFrame,
     user_map: IdMapping,
@@ -40,7 +120,7 @@ def sample_labeled_pairs(
     negatives_per_positive: int = 5,
     random_state: int = 42,
 ) -> list[tuple[str, str, int, int, int]]:
-    """Return (customer_id, article_id, label, user_idx, item_idx) rows."""
+    """Legacy pointwise sampler (random negatives). Prefer retrieval-pool labeling."""
     rng = np.random.default_rng(random_state)
     all_item_ids = item_map.forward["original_id"].to_list()
     user_items = (

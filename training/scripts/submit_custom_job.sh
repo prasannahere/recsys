@@ -2,18 +2,16 @@
 # Submit a Vertex AI Custom Job (GPU) in asia-south1.
 #
 # Usage (from repo root):
-#   ./training/scripts/submit_custom_job.sh two_tower
-#   ./training/scripts/submit_custom_job.sh hybrid
 #   ./training/scripts/submit_custom_job.sh als
 
 set -euo pipefail
 
-JOB="${1:?job name required: als | hybrid | two_tower}"
+JOB="${1:?job name required: als}"
 REGION="${VERTEX_REGION:-asia-south1}"
 CONFIG="training/${JOB}/custom_job.yaml"
 
 case "${JOB}" in
-  als|hybrid|two_tower) ;;
+  als) ;;
   *)
     echo "Unknown job: ${JOB}" >&2
     exit 1

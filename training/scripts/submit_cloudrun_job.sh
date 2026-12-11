@@ -2,19 +2,19 @@
 # Deploy and execute a Cloud Run GPU training job (L4).
 #
 # Usage (from repo root):
-#   ./training/scripts/submit_cloudrun_job.sh two_tower
-#   ./training/scripts/submit_cloudrun_job.sh two_tower --deploy-only
-#   ./training/scripts/submit_cloudrun_job.sh two_tower --execute-only
+#   ./training/scripts/submit_cloudrun_job.sh als
+#   ./training/scripts/submit_cloudrun_job.sh als --deploy-only
+#   ./training/scripts/submit_cloudrun_job.sh als --execute-only
 
 set -euo pipefail
 
-JOB="${1:?job name required: als | hybrid | two_tower}"
+JOB="${1:?job name required: als}"
 MODE="${2:-}"
 REGION="${CLOUDRUN_REGION:-asia-southeast1}"
 CONFIG="training/${JOB}/cloudrun_job.yaml"
 
 case "${JOB}" in
-  als|hybrid|two_tower) ;;
+  als) ;;
   *)
     echo "Unknown job: ${JOB}" >&2
     exit 1
